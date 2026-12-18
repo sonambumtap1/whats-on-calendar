@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's on Calendar – Gelephu Mindfulness City</title>
+<style>
+  :root { color-scheme: light; --brand:#1f4e5f; --accent:#e0a526; --bg:#f5f7f8; --card:#fff; --text:#1d2a30; --muted:#6b7a82; --line:#dde4e8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--brand); color:#fff; padding:18px 24px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { margin:0; font-size:1.4rem; }
+  header p { margin:2px 0 0; opacity:.85; font-size:.9rem; }
+  nav.tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tab { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.5); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:.9rem; }
+  .tab.active { background:#fff; color:var(--brand); border-color:#fff; font-weight:600; }
+  /* Pending-count badge on the Vetting tab */
+  .tab .count { display:inline-block; margin-left:6px; background:var(--accent); color:#1d2a30;
+                border-radius:10px; padding:0 7px; font-size:.72rem; font-weight:700;
+                line-height:1.5; vertical-align:middle; }
+  .tab.active .count { background:#a33a2a; color:#fff; }
+  main { max-width:1200px; margin:0 auto; padding:20px; }
+  .filters { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
+  label { font-size:.78rem; color:var(--muted); display:flex; flex-direction:column; gap:4px; }
+  input, select, textarea { font:inherit; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); width:100%; }
+  textarea { min-height:80px; resize:vertical; }
+  .btn { background:var(--brand); color:#fff; border:0; padding:10px 16px; border-radius:8px; cursor:pointer; font:inherit; font-weight:600; }
+  .btn.ghost { background:#fff; color:var(--brand); border:1px solid var(--line); }
+  .btn:disabled { opacity:.6; cursor:wait; }
+  .toolbar { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+  .toolbar h2 { margin:0; font-size:1.2rem; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { border:0; background:#fff; padding:8px 14px; cursor:pointer; font:inherit; color:var(--muted); }
+  .seg button.on { background:var(--brand); color:#fff; }
+  .legend { display:flex; gap:14px; font-size:.82rem; color:var(--muted); margin-bottom:10px; flex-wrap:wrap; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .dow, .grid { display:grid; grid-template-columns:repeat(7,1fr); }
+  .dow div { text-align:center; font-size:.8rem; color:var(--muted); padding:6px 0; font-weight:600; }
+  .grid { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .cell { min-height:110px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:6px; display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .cell:nth-child(7n) { border-right:0; }
+  .cell.other { background:#fafbfc; color:#b5bec4; }
+  .cell.today .num { background:var(--accent); color:#1d2a30; border-radius:50%; }
+  .num { font-size:.8rem; font-weight:600; width:24px; height:24px; line-height:24px; text-align:center; }
+  .chip { color:#fff; font-size:.72rem; padding:2px 6px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+  .more { font-size:.72rem; color:var(--brand); cursor:pointer; font-weight:600; }
+  .agenda-day { margin-bottom:18px; }
+  .agenda-day h3 { font-size:.95rem; margin:0 0 8px; color:var(--brand); }
+  .item { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--c,#999); border-radius:10px; padding:12px 14px; margin-bottom:8px; cursor:pointer; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .item:hover { box-shadow:0 2px 10px rgba(0,0,0,.07); }
+  .item .t { font-weight:600; }
+  .item .m { font-size:.85rem; color:var(--muted); margin-top:3px; word-break:break-word; }
+  .badge { font-size:.72rem; color:#fff; padding:3px 8px; border-radius:20px; align-self:flex-start; white-space:nowrap; }
+  .empty { text-align:center; color:var(--muted); padding:40px 10px; background:var(--card); border:1px dashed var(--line); border-radius:12px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; max-width:760px; margin:0 auto; }
+  .panel h2 { margin-top:0; color:var(--brand); }
+  .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .full { grid-column:1 / -1; }
+  .note { font-size:.85rem; color:var(--muted); background:#fff8e6; border:1px solid #f0dca8; padding:10px 12px; border-radius:8px; margin:0 0 4px; }
+  .modal-bg { position:fixed; inset:0; background:rgba(10,20,25,.5); display:none; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .modal-bg.show { display:flex; }
+  .modal { background:#fff; border-radius:14px; max-width:560px; width:100%; padding:22px; max-height:90vh; overflow:auto; position:relative; }
+  .modal h3 { margin:0 0 6px; color:var(--brand); }
+  .modal dl { display:grid; grid-template-columns:110px 1fr; gap:8px 12px; font-size:.92rem; margin:14px 0 0; }
+  .modal dt { color:var(--muted); }
+  .modal dd { margin:0; word-break:break-word; }
+  .close { position:absolute; top:10px; right:14px; background:none; border:0; font-size:1.6rem; cursor:pointer; color:var(--muted); }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1d2a30; color:#fff; padding:12px 18px; border-radius:10px; display:none; z-index:20; max-width:90%; }
+  .toast.show { display:block; }
+  .toast.err { background:#a33a2a; }
+  .loading { text-align:center; padding:40px; color:var(--muted); }
+  @media (max-width:700px) {
+    .cell { min-height:70px; padding:3px; }
+    .chip { font-size:0; height:8px; padding:0; border-radius:4px; }
+    .more { font-size:.65rem; }
+    .dow div { font-size:.65rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>What's on Calendar</h1>
+    <p>Festivals, events and tourism activities in Gelephu Mindfulness City</p>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="calendar">Calendar</button>
+    <button class="tab" data-tab="add">+ Add Event</button>
+    <button class="tab" data-tab="admin">Vetting<span id="pendingBadge" class="count" hidden></span></button>
+  </nav>
+</header>
+
+<main>
+  <!-- CALENDAR TAB -->
+  <section id="tab-calendar">
+    <div class="filters">
+      <label>Type
+        <select id="fType">
+          <option value="">All types</option>
+          <option>Festival</option>
+          <option>Event</option>
+          <option>Tourism Activity</option>
+        </select>
+      </label>
+      <label>Search
+        <input id="fQ" type="search" placeholder="Title, venue, organizer...">
+      </label>
+      <label>From
+        <input id="fFrom" type="date">
+      </label>
+      <label>To
+        <input id="fTo" type="date">
+      </label>
+      <label>&nbsp;
+        <button class="btn ghost" id="fReset">Clear filters</button>
+      </label>
+    </div>
+
+    <div class="toolbar">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="btn ghost" id="prev">&#8249;</button>
+        <h2 id="monthLabel">Month</h2>
+        <button class="btn ghost" id="next">&#8250;</button>
+        <button class="btn ghost" id="today">Today</button>
+      </div>
+      <div class="seg">
+        <button id="vMonth" class="on">Month</button>
+        <button id="vList">List</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><span class="dot" style="background:#c0392b"></span>Festival</span>
+      <span><span class="dot" style="background:#2a7ab0"></span>Event</span>
+      <span><span class="dot" style="background:#2e8b57"></span>Tourism Activity</span>
+    </div>
+
+    <div id="view"><div class="loading">Loading events…</div></div>
+  </section>
+
+  <!-- ADD EVENT TAB -->
+  <section id="tab-add" hidden>
+    <div class="panel">
+      <h2>Add a Festival, Event or Activity</h2>
+      <p class="note">Submissions are held for review. Your event will appear on the calendar only after the
+        administrator approves it.</p>
+      <form id="addForm" class="form-grid">
+        <label class="full">Title *
+          <input name="title" required maxlength="150">
+        </label>
+        <label>Type *
+          <select name="type" required>
+            <option value="">Select…</option>
+            <option>Festival</option>
+            <option>Event</option>
+            <option>Tourism Activity</option>
+          </select>
+        </label>
+        <label>Venue / Location
+          <input name="venue">
+        </label>
+        <label>Start date *
+          <input name="startDate" type="date" required>
+        </label>
+        <label>End date (optional)
+          <input name="endDate" type="date">
+        </label>
+        <label>Start time
+          <input name="startTime" type="time">
+        </label>
+        <label>End time
+          <input name="endTime" type="time">
+        </label>
+        <label>Organizer
+          <input name="organizer">
+        </label>
+        <label>Contact (phone / email)
+          <input name="contact">
+        </label>
+        <label class="full">Website / booking link
+          <input name="link" type="url" placeholder="https://">
+        </label>
+        <label class="full">Description
+          <textarea name="description"></textarea>
+        </label>
+        <label class="full">Contributor PIN *
+          <input name="pin" type="password" required>
+        </label>
+        <div class="full">
+          <button class="btn" type="submit" id="saveBtn">Submit for review</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ADMIN TAB -->
+  <section id="tab-admin" hidden>
+    <div class="panel" id="adminLogin">
+      <h2>Master Admin</h2>
+      <p class="note">Sign in to review submissions before they are published on the public calendar.</p>
+      <form id="loginForm" class="form-grid">
+        <label class="full">Master PIN
+          <input name="pin" type="password" required autocomplete="off">
+        </label>
+        <div class="full">
+          <button class="btn" type="submit" id="loginBtn">Sign in</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="adminPanel" hidden>
+      <div class="toolbar">
+        <h2>Review queue</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn ghost" id="adminRefresh">Refresh</button>
+          <button class="btn ghost" id="adminLogout">Sign out</button>
+        </div>
+      </div>
+      <div id="adminList"><div class="loading">Loading…</div></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <button class="close" id="mClose">&times;</button>
+    <div id="mBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const COLORS = { 'Festival': '#c0392b', 'Event': '#2a7ab0', 'Tourism Activity': '#2e8b57' };
+  const $ = id => document.getElementById(id);
+  let EVENTS = [];
+  let cur = new Date(); cur.setDate(1);
+  let view = 'month';
+
+  // Master-admin session (kept in memory only – a page reload signs you out)
+  let masterPin = '';
+  let ADMIN_DATA = { pending: [], reviewed: [] };
+
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const color = t => COLORS[t] || '#777';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtLong = s => new Date(s + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+  function toast(msg, isErr) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.className = 'toast', 3500);
+  }
+
+  /* ------------------------- PENDING BADGE (Vetting tab) ------------------------- */
+
+  // Fetches only an integer from the server and shows it on the Vetting tab.
+  function refreshPendingBadge() {
+    google.script.run
+      .withSuccessHandler(n => {
+        const el = $('pendingBadge');
+        const count = Number(n) || 0;
+        el.textContent = count;
+        el.hidden = !(count > 0);
+      })
+      .withFailureHandler(() => { /* silent – badge is non-critical */ })
+      .getPendingCount();
+  }
+
+  /* ----------------------------- PUBLIC CALENDAR ----------------------------- */
+
+  function filtered() {
+    const type = $('fType').value;
+    const q = $('fQ').value.trim().toLowerCase();
+    const from = $('fFrom').value;
+    const to = $('fTo').value;
+    return EVENTS.filter(e => {
+      if (type && e.type !== type) return false;
+      if (q && !(e.title + ' ' + e.venue + ' ' + e.description + ' ' + e.organizer).toLowerCase().includes(q)) return false;
+      if (from && e.endDate < from) return false;
+      if (to && e.startDate > to) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    const list = filtered();
+    if (view === 'month') renderMonth(list); else renderList(list);
+  }
+
+  function renderMonth(list) {
+    const y = cur.getFullYear(), m = cur.getMonth();
+    $('monthLabel').textContent = cur.toLocaleString('en-GB', { month: 'long', year: 'numeric' });
+    const first = new Date(y, m, 1);
+    const start = new Date(y, m, 1 - first.getDay());
+    const today = iso(new Date());
+    let html = '<div class="dow">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => '<div>' + d + '</div>').join('') + '</div><div class="grid">';
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const key = iso(d);
+      const day = list.filter(e => e.startDate <= key && e.endDate >= key);
+      html += `<div class="cell${d.getMonth() !== m ? ' other' : ''}${key === today ? ' today' : ''}">
+        <div class="num">${d.getDate()}</div>`;
+      day.slice(0, 3).forEach(e => {
+        html += `<div class="chip" style="background:${color(e.type)}" data-id="${esc(e.id)}" title="${esc(e.title)}">${esc(e.title)}</div>`;
+      });
+      if (day.length > 3) html += `<div class="more" data-day="${key}">+${day.length - 3} more</div>`;
+      html += '</div>';
+    }
+    $('view').innerHTML = html + '</div>';
+  }
+
+  function renderList(list) {
+    if (!list.length) { $('view').innerHTML = '<div class="empty">No festivals, events or activities match your filters.</div>'; return; }
+    const groups = {};
+    list.forEach(e => { (groups[e.startDate] = groups[e.startDate] || []).push(e); });
+    let html = '';
+    Object.keys(groups).sort().forEach(day => {
+      html += `<div class="agenda-day"><h3>${fmtLong(day)}</h3>`;
+      groups[day].forEach(e => {
+        const when = e.startTime ? e.startTime + (e.endTime ? ' – ' + e.endTime : '') : 'All day';
+        const span = e.endDate !== e.startDate ? ' · until ' + fmtLong(e.endDate) : '';
+        html += `<div class="item" style="--c:${color(e.type)}" data-id="${esc(e.id)}">
+          <div><div class="t">${esc(e.title)}</div>
+          <div class="m">${when}${span}${e.venue ? ' · ' + esc(e.venue) : ''}</div></div>
+          <span class="badge" style="background:${color(e.type)}">${esc(e.type)}</span></div>`;
+      });
+      html += '</div>';
+    });
+    $('view').innerHTML = html;
+  }
+
+  function showDetail(id) {
+    const e = EVENTS.find(x => x.id === id);
+    if (!e) return;
+    const dates = e.startDate === e.endDate ? fmtLong(e.startDate) : fmtLong(e.startDate) + ' → ' + fmtLong(e.endDate);
+    const time = e.startTime ? e.startTime + (e.endTime ? ' – ' + e.endTime : '') : 'All day';
+    const link = e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.link)}</a>` : '—';
+    $('mBody').innerHTML = `
+      <span class="badge" style="background:${color(e.type)}">${esc(e.type)}</span>
+      <h3 style="margin-top:8px">${esc(e.title)}</h3>
+      <dl>
+        <dt>Date</dt><dd>${dates}</dd>
+        <dt>Time</dt><dd>${time}</dd>
+        <dt>Venue</dt><dd>${esc(e.venue) || '—'}</dd>
+        <dt>Organizer</dt><dd>${esc(e.organizer) || '—'}</dd>
+        <dt>Contact</dt><dd>${esc(e.contact) || '—'}</dd>
+        <dt>Link</dt><dd>${link}</dd>
+        <dt>About</dt><dd>${esc(e.description).replace(/\n/g, '<br>') || '—'}</dd>
+      </dl>`;
+    $('modal').classList.add('show');
+  }
+
+  function load() {
+    $('view').innerHTML = '<div class="loading">Loading events…</div>';
+    google.script.run
+      .withSuccessHandler(data => { EVENTS = data || []; render(); })
+      .withFailureHandler(err => { $('view').innerHTML = '<div class="empty">Could not load events: ' + esc(err.message) + '</div>'; })
+      .getEvents();
+  }
+
+  /* ----------------------------- MASTER ADMIN ----------------------------- */
+
+  function adminLoad() {
+    if (!masterPin) return;
+    $('adminList').innerHTML = '<div class="loading">Loading…</div>';
+    google.script.run
+      .withSuccessHandler(res => {
+        if (!res || !res.ok) {
+          toast((res && res.error) || 'Session expired – please sign in again.', true);
+          adminLogout();
+          return;
+        }
+        ADMIN_DATA = { pending: res.pending || [], reviewed: res.reviewed || [] };
+        renderAdminList();
+        refreshPendingBadge();          // keep the tab badge in sync after any action
+      })
+      .withFailureHandler(err => {
+        $('adminList').innerHTML = '<div class="empty">Could not load the queue: ' + esc(err.message) + '</div>';
+      })
+      .adminGetEvents(masterPin);
+  }
+
+  function adminCard(e, isReviewed) {
+    const dates = e.startDate === e.endDate ? fmtLong(e.startDate) : fmtLong(e.startDate) + ' → ' + fmtLong(e.endDate);
+    const time = e.startTime ? e.startTime + (e.endTime ? ' – ' + e.endTime : '') : 'All day';
+    const badge = isReviewed
+      ? `<span class="badge" style="background:${e.status === 'Approved' ? '#2e8b57' : '#a33a2a'}">${esc(e.status)}</span>`
+      : `<span class="badge" style="background:#e0a526;color:#1d2a30">Pending review</span>`;
+
+    const actions = isReviewed
+      ? `<button class="btn ghost" data-del="${esc(e.id)}">Delete</button>`
+      : `<button class="btn" data-approve="${esc(e.id)}">Approve &amp; publish</button>
+         <button class="btn ghost" data-reject="${esc(e.id)}">Reject</button>
+         <button class="btn ghost" data-del="${esc(e.id)}">Delete</button>`;
+
+    const rejectBox = isReviewed ? '' : `
+      <div data-rejectbox="${esc(e.id)}" hidden style="width:100%">
+        <textarea data-note="${esc(e.id)}" placeholder="Reason for rejection (optional, stored in the sheet)"></textarea>
+        <button class="btn" data-confirmreject="${esc(e.id)}" style="margin-top:8px">Confirm rejection</button>
+      </div>`;
+
+    return `<div class="item" style="--c:${color(e.type)};cursor:default">
+      <div style="flex:1 1 260px;min-width:0">
+        <div class="t">${esc(e.title)}</div>
+        <div class="m">${dates} · ${time}${e.venue ? ' · ' + esc(e.venue) : ''}</div>
+        <div class="m">${esc(e.type)}${e.organizer ? ' · ' + esc(e.organizer) : ''}${e.contact ? ' · ' + esc(e.contact) : ''}</div>
+        ${e.description ? `<div class="m">${esc(e.description)}</div>` : ''}
+        ${e.link ? `<div class="m">${esc(e.link)}</div>` : ''}
+        <div class="m">Submitted: ${esc(e.createdAt) || '—'}</div>
+        ${e.reviewedAt ? `<div class="m">Reviewed: ${esc(e.reviewedAt)}</div>` : ''}
+        ${e.reviewNote ? `<div class="m"><em>Note: ${esc(e.reviewNote)}</em></div>` : ''}
+      </div>
+      ${badge}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%">${actions}</div>
+      ${rejectBox}
+    </div>`;
+  }
+
+  function renderAdminList() {
+    const pend = ADMIN_DATA.pending || [];
+    const rev = ADMIN_DATA.reviewed || [];
+    let html = `<div class="toolbar"><h2>Pending review (${pend.length})</h2></div>`;
+    html += pend.length
+      ? pend.map(e => adminCard(e, false)).join('')
+      : '<div class="empty">Nothing waiting for review. The calendar is up to date.</div>';
+
+    if (rev.length) {
+      html += `<div class="toolbar" style="margin-top:24px"><h2>Recently reviewed (${rev.length})</h2></div>`;
+      html += rev.slice(0, 50).map(e => adminCard(e, true)).join('');
+    }
+    $('adminList').innerHTML = html;
+  }
+
+  function adminLogout() {
+    masterPin = '';
+    ADMIN_DATA = { pending: [], reviewed: [] };
+    $('adminPanel').hidden = true;
+    $('adminLogin').hidden = false;
+    $('loginForm').reset();
+  }
+
+  function doReview(id, action, note) {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (!res || !res.ok) { toast((res && res.error) || 'Action failed.', true); return; }
+        toast(action === 'approve' ? 'Event approved and published.' : 'Event rejected – it stays off the calendar.');
+        adminLoad();          // this also refreshes the pending badge
+        load();               // refresh the public calendar
+      })
+      .withFailureHandler(err => toast(err.message, true))
+      .reviewEvent(masterPin, id, action, note || '');
+  }
+
+  function doDelete(id) {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (!res || !res.ok) { toast((res && res.error) || 'Delete failed.', true); return; }
+        toast('Event deleted.');
+        adminLoad();          // this also refreshes the pending badge
+        load();
+      })
+      .withFailureHandler(err => toast(err.message, true))
+      .deleteEvent(masterPin, id);
+  }
+
+  /* ----------------------------- NAVIGATION ----------------------------- */
+
+  $('prev').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() - 1, 1); render(); };
+  $('next').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); render(); };
+  $('today').onclick = () => { cur = new Date(); cur.setDate(1); render(); };
+  $('vMonth').onclick = () => { view = 'month'; $('vMonth').classList.add('on'); $('vList').classList.remove('on'); render(); };
+  $('vList').onclick = () => { view = 'list'; $('vList').classList.add('on'); $('vMonth').classList.remove('on'); render(); };
+
+  ['fType', 'fFrom', 'fTo'].forEach(id => $(id).addEventListener('change', render));
+  $('fQ').addEventListener('input', render);
+  $('fReset').onclick = () => { ['fType', 'fQ', 'fFrom', 'fTo'].forEach(id => $(id).value = ''); render(); };
+
+  $('view').addEventListener('click', ev => {
+    const item = ev.target.closest('[data-id]');
+    if (item) return showDetail(item.dataset.id);
+    const more = ev.target.closest('[data-day]');
+    if (more) {
+      $('fFrom').value = more.dataset.day;
+      $('fTo').value = more.dataset.day;
+      view = 'list';
+      $('vList').classList.add('on'); $('vMonth').classList.remove('on');
+      render();
+    }
+  });
+
+  $('mClose').onclick = () => $('modal').classList.remove('show');
+  $('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('show'); });
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    ['calendar', 'add', 'admin'].forEach(t => $('tab-' + t).hidden = btn.dataset.tab !== t);
+  });
+
+  /* ----------------------------- SUBMIT EVENT ----------------------------- */
+
+  $('addForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const form = ev.target;
+    const data = Object.fromEntries(new FormData(form).entries());
+    const pin = data.pin;
+    delete data.pin;
+    $('saveBtn').disabled = true;
+    $('saveBtn').textContent = 'Submitting…';
+    google.script.run
+      .withSuccessHandler(res => {
+        $('saveBtn').disabled = false;
+        $('saveBtn').textContent = 'Submit for review';
+        if (res && res.ok) {
+          toast('Submitted. The event will appear once the administrator approves it.');
+          form.reset();
+          refreshPendingBadge();   // a new submission increases the pending count
+        } else {
+          toast((res && res.error) || 'Could not save.', true);
+        }
+      })
+      .withFailureHandler(err => {
+        $('saveBtn').disabled = false;
+        $('saveBtn').textContent = 'Submit for review';
+        toast(err.message, true);
+      })
+      .addEvent(data, pin);
+  });
+
+  /* ----------------------------- ADMIN LOGIN ----------------------------- */
+
+  $('loginForm').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const pin = String(new FormData(ev.target).get('pin') || '');
+    const btn = $('loginBtn');
+    btn.disabled = true;
+    btn.textContent = 'Checking…';
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+        if (!res || !res.ok) { toast((res && res.error) || 'Sign in failed.', true); return; }
+        masterPin = pin;
+        ADMIN_DATA = { pending: res.pending || [], reviewed: res.reviewed || [] };
+        $('loginForm').reset();
+        $('adminLogin').hidden = true;
+        $('adminPanel').hidden = false;
+        renderAdminList();
+        refreshPendingBadge();     // badge is confirmed against the server on sign-in
+        toast('Signed in as master admin.');
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+        toast(err.message, true);
+      })
+      .adminGetEvents(pin);
+  });
+
+  $('adminRefresh').onclick = adminLoad;
+  $('adminLogout').onclick = () => { adminLogout(); toast('Signed out.'); };
+
+  /* ----------------------------- ADMIN ACTIONS ----------------------------- */
+
+  $('adminList').addEventListener('click', ev => {
+    const t = ev.target;
+
+    if (t.dataset.approve) {
+      t.disabled = true;
+      return doReview(t.dataset.approve, 'approve', '');
+    }
+
+    if (t.dataset.reject) {
+      const box = document.querySelector('[data-rejectbox="' + t.dataset.reject + '"]');
+      if (box) {
+        box.hidden = !box.hidden;
+        if (!box.hidden) {
+          const ta = box.querySelector('textarea');
+          if (ta) ta.focus();
+        }
+      }
+      return;
+    }
+
+    if (t.dataset.confirmreject) {
+      const id = t.dataset.confirmreject;
+      const box = document.querySelector('[data-rejectbox="' + id + '"]');
+      const ta = box ? box.querySelector('textarea') : null;
+      t.disabled = true;
+      return doReview(id, 'reject', ta ? ta.value : '');
+    }
+
+    if (t.dataset.del) {
+      const id = t.dataset.del;
+      if (t.dataset.confirm !== '1') {
+        t.dataset.confirm = '1';
+        t.textContent = 'Click again to delete';
+        setTimeout(() => {
+          if (document.body.contains(t)) {
+            t.dataset.confirm = '';
+            t.textContent = 'Delete';
+          }
+        }, 4000);
+      } else {
+        t.disabled = true;
+        doDelete(id);
+      }
+    }
+  });
+
+  load();
+  refreshPendingBadge();   // show the pending count on the Vetting tab on page load
+</script>
+</body>
+</html>

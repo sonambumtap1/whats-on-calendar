@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "Event": {
+      "title": "Event",
+      "description": "A festival, community event, or tourism activity listed on the Gelephu Mindfulness City calendar.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Title of the festival, event, or tourism activity.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "type": {
+          "type": "string",
+          "description": "Category of the listing.",
+          "enum": ["Festival", "Event", "Tourism Activity"]
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Start date in YYYY-MM-DD format (Asia/Thimphu).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "End date in YYYY-MM-DD format (must be on or after startDate).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "description": "Optional start time in HH:mm 24-hour format.",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$|^$"
+        },
+        "endTime": {
+          "type": "string",
+          "description": "Optional end time in HH:mm 24-hour format.",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$|^$"
+        },
+        "venue": {
+          "type": "string",
+          "description": "Venue or location within Gelephu Mindfulness City.",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "description": "Full event description and visitor notes.",
+          "maxLength": 2000
+        },
+        "organizer": {
+          "type": "string",
+          "description": "Hosting organization or community group.",
+          "maxLength": 160
+        },
+        "contact": {
+          "type": "string",
+          "description": "Public contact phone number or email for the event.",
+          "maxLength": 160
+        },
+        "link": {
+          "type": "string",
+          "description": "Optional website or booking URL (http/https).",
+          "maxLength": 500,
+          "pattern": "^https?://.+|^$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the submission was created."
+        },
+        "status": {
+          "type": "string",
+          "description": "Vetting status controlling public visibility.",
+          "enum": ["Pending", "Approved", "Rejected"]
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Optional review note recorded by the master administrator.",
+          "maxLength": 500
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the submission was approved or rejected (null if unreviewed)."
+        },
+        "submittedBy": {
+          "type": "string",
+          "description": "UID of the authenticated submitter, or empty string for public contributor submissions.",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "title",
+        "type",
+        "startDate",
+        "endDate",
+        "startTime",
+        "endTime",
+        "venue",
+        "description",
+        "organizer",
+        "contact",
+        "link",
+        "createdAt",
+        "status",
+        "reviewNote",
+        "reviewedAt",
+        "submittedBy"
+      ]
+    },
+    "CalendarStats": {
+      "title": "CalendarStats",
+      "description": "Public aggregate counts used for the Vetting tab badge without exposing pending event details.",
+      "type": "object",
+      "properties": {
+        "pendingCount": {
+          "type": "integer",
+          "description": "Number of submissions currently awaiting review."
+        },
+        "approvedCount": {
+          "type": "integer",
+          "description": "Number of approved events published on the public calendar."
+        },
+        "lastEventId": {
+          "type": "string",
+          "description": "Document ID of the most recent submission/update.",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last count update."
+        }
+      },
+      "required": ["pendingCount", "approvedCount", "lastEventId", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized reviewer account granted access to the Master Admin vetting queue.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Verified email address of the authorized reviewer.",
+          "maxLength": 200
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the authorized reviewer.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "name", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "All festival, event, and tourism activity records. Public readers can only query status == 'Approved'. Master admins can read, review, edit, and delete all records."
+    },
+    "/meta/stats": {
+      "schema": { "$ref": "#/entities/CalendarStats" },
+      "description": "Single public counter document exposing only pendingCount and approvedCount integers for the Vetting badge."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Registry of additional master admin UIDs authorized to review events alongside the bootstrapped admin."
+    }
+  }
+}
