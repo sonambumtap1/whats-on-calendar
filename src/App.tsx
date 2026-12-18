@@ -94,7 +94,7 @@ export default function App() {
               onClick={() => setActiveTab('calendar')}
               className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-brand whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand rounded-sm"
             >
-              Gelephu Calendar
+              What's on Calendar
             </button>
 
             {/* Zone 2: Clean single-line navigation links */}
