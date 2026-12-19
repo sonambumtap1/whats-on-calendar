@@ -114,7 +114,7 @@ export const TYPE_CONFIG: Record<
   },
 };
 
-export const HERO_IMAGE = '/src/assets/images/gmc_hero_valley_1797621943074.jpg';
+export const HERO_IMAGE = 'https://ik.imagekit.io/sb8804/choego%20bld.jpg';
 
 export function pad2(n: number): string {
   return String(n).padStart(2, '0');
