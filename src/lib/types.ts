@@ -91,7 +91,7 @@ export const TYPE_CONFIG: Record<
     barClass: 'bg-festival text-white hover:opacity-90',
     textClass: 'text-festival',
     borderClass: 'border-festival/25',
-    image: '/src/assets/images/gmc_festival_tshechu_1797621943249.jpg',
+    image: 'https://ik.imagekit.io/sb8804/festival.jpg',
     summary: 'Sacred Tshechus, masked dances, and seasonal celebrations.',
   },
   Event: {
@@ -100,7 +100,7 @@ export const TYPE_CONFIG: Record<
     barClass: 'bg-event text-white hover:opacity-90',
     textClass: 'text-event',
     borderClass: 'border-event/25',
-    image: '/src/assets/images/gmc_community_event_1797621943148.jpg',
+    image: 'https://ik.imagekit.io/sb8804/events.jpeg',
     summary: 'Conferences, craft exhibitions, music, and civic gatherings.',
   },
   'Tourism Activity': {
@@ -109,7 +109,7 @@ export const TYPE_CONFIG: Record<
     barClass: 'bg-tourism text-white hover:opacity-90',
     textClass: 'text-tourism',
     borderClass: 'border-tourism/25',
-    image: '/src/assets/images/gmc_tourism_trail_1797621944161.jpg',
+    image: 'https://ik.imagekit.io/sb8804/tourist.jpg',
     summary: 'Guided forest trails, wellness retreats, and heritage walks.',
   },
 };
