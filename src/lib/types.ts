@@ -92,7 +92,7 @@ export const TYPE_CONFIG: Record<
     textClass: 'text-festival',
     borderClass: 'border-festival/25',
     image: 'https://ik.imagekit.io/sb8804/festival.jpg',
-    summary: 'Sacred Tshechus, masked dances, and seasonal celebrations.',
+    summary: 'Sacred annual Tshechu, masked dances, and seasonal celebrations.',
   },
   Event: {
     color: '#1F5E85',
@@ -101,7 +101,7 @@ export const TYPE_CONFIG: Record<
     textClass: 'text-event',
     borderClass: 'border-event/25',
     image: 'https://ik.imagekit.io/sb8804/events.jpeg',
-    summary: 'Conferences, craft exhibitions, music, and civic gatherings.',
+    summary: 'Conferences, craft exhibitions, music, sports and civic gatherings.',
   },
   'Tourism Activity': {
     color: '#246A4B',
@@ -110,7 +110,7 @@ export const TYPE_CONFIG: Record<
     textClass: 'text-tourism',
     borderClass: 'border-tourism/25',
     image: 'https://ik.imagekit.io/sb8804/tourist.jpg',
-    summary: 'Guided forest trails, wellness retreats, and heritage walks.',
+    summary: 'Discover the serenity of the 108 Chortens in Gelephu, all built in one day on 1st Nov 2026.',
   },
 };
 
