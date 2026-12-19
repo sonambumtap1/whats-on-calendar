@@ -1,15 +1,13 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { signInWithPopup, signOut, User } from 'firebase/auth';
-import { Download, LogOut, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { auth, googleProvider, MASTER_ADMIN_EMAIL } from '../lib/firebase';
+import { FormEvent, useCallback, useState } from 'react';
+import { Download, ExternalLink, LogOut, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { ConfirmActionModal } from './ConfirmActionModal';
 import {
-  checkIsAuthorizedAdmin,
-  deleteEventRecord,
+  deleteEvent,
   fetchAdminQueue,
-  reviewEventRecord,
-  seedSampleEvents,
-  updateEventRecord,
-} from '../lib/eventsApi';
+  reviewEvent,
+  SPREADSHEET_URL,
+  updateEvent,
+} from '../lib/gasApi';
 import {
   CalendarEvent,
   downloadCsv,
@@ -20,122 +18,109 @@ import {
   FIELD_LIMITS,
   formatDateRange,
   formatTimeRange,
-  formatTimestamp,
   TYPE_CONFIG,
+  validateEventDraft,
 } from '../lib/types';
 
 interface VettingViewProps {
-  user: User | null;
-  authReady: boolean;
   onDataChanged: () => void;
   onToast: (message: string, isError?: boolean) => void;
 }
 
-export function VettingView({ user, authReady, onDataChanged, onToast }: VettingViewProps) {
-  const [authorized, setAuthorized] = useState(false);
-  const [checkingAuth, setCheckingAuth] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
+export function VettingView({ onDataChanged, onToast }: VettingViewProps) {
+  // Master PIN stays strictly in memory (page reload locks the queue).
+  const [masterPin, setMasterPin] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [checkingPin, setCheckingPin] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(false);
   const [queueFilter, setQueueFilter] = useState<'pending' | 'reviewed' | 'all'>('pending');
   const [pending, setPending] = useState<CalendarEvent[]>([]);
   const [reviewed, setReviewed] = useState<CalendarEvent[]>([]);
   const [allEvents, setAllEvents] = useState<CalendarEvent[]>([]);
+
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CalendarEvent | null>(null);
+
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [editDraft, setEditDraft] = useState<EventDraft | null>(null);
   const [editStatus, setEditStatus] = useState<EventStatus>('Pending');
   const [editNote, setEditNote] = useState('');
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await fetchAdminQueue();
-      setPending(result.pending);
-      setReviewed(result.reviewed);
-      setAllEvents(result.all);
-      onDataChanged();
-    } catch (err) {
-      let msg = 'Could not load the review queue.';
-      if (err instanceof Error) {
-        try {
-          const parsed = JSON.parse(err.message) as { error?: string };
-          msg = parsed.error || err.message;
-        } catch {
-          msg = err.message;
+  const handleSignOut = useCallback(() => {
+    setMasterPin('');
+    setPinInput('');
+    setPending([]);
+    setReviewed([]);
+    setAllEvents([]);
+    setRejectingId(null);
+    setRejectNote('');
+    setDeleteTarget(null);
+    setEditing(null);
+    setEditDraft(null);
+  }, []);
+
+  const refreshQueue = useCallback(
+    async (pinToUse: string) => {
+      setLoading(true);
+      try {
+        const res = await fetchAdminQueue(pinToUse);
+        setPending(res.pending);
+        setReviewed(res.reviewed);
+        setAllEvents(res.all);
+        onDataChanged();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Could not load review queue.';
+        onToast(msg, true);
+        if (msg.toLowerCase().includes('invalid master pin')) {
+          handleSignOut();
         }
+      } finally {
+        setLoading(false);
       }
+    },
+    [onDataChanged, onToast, handleSignOut]
+  );
+
+  const handleSignIn = async (e: FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    const candidate = pinInput.trim();
+    if (!candidate) return;
+    setCheckingPin(true);
+    try {
+      const res = await fetchAdminQueue(candidate);
+      setMasterPin(candidate);
+      setPinInput('');
+      setPending(res.pending);
+      setReviewed(res.reviewed);
+      setAllEvents(res.all);
+      onDataChanged();
+      onToast('Signed in as master admin.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Sign-in failed.';
+      setLoginError(msg);
       onToast(msg, true);
     } finally {
-      setLoading(false);
-    }
-  }, [onDataChanged, onToast]);
-
-  useEffect(() => {
-    let active = true;
-    if (!authReady) return;
-    if (!user) {
-      setAuthorized(false);
-      setPending([]);
-      setReviewed([]);
-      setAllEvents([]);
-      return;
-    }
-    setCheckingAuth(true);
-    checkIsAuthorizedAdmin()
-      .then((ok) => {
-        if (!active) return;
-        setAuthorized(ok);
-        if (ok) {
-          void loadQueue();
-        }
-      })
-      .finally(() => {
-        if (active) setCheckingAuth(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [authReady, user, loadQueue]);
-
-  const handleSignIn = async () => {
-    setSigningIn(true);
-    try {
-      await signInWithPopup(auth, googleProvider);
-      onToast('Signed in successfully.');
-    } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      if (code !== 'auth/popup-closed-by-user') {
-        onToast(err instanceof Error ? err.message : 'Sign-in failed.', true);
-      }
-    } finally {
-      setSigningIn(false);
+      setCheckingPin(false);
     }
   };
 
-  const handleSignOut = async () => {
-    await signOut(auth);
-    setAuthorized(false);
-    setRejectingId(null);
-    setConfirmDeleteId(null);
-    onToast('Signed out.');
-  };
-
-  const handleReview = async (id: string, action: 'approve' | 'reject', note: string) => {
+  const handleReview = async (id: string, decision: 'approve' | 'reject', note: string) => {
     setBusyId(id);
     try {
-      await reviewEventRecord(id, action, note);
+      await reviewEvent(masterPin, id, decision, note);
       setRejectingId(null);
       setRejectNote('');
       onToast(
-        action === 'approve'
-          ? 'Event approved and published to the calendar.'
-          : 'Event rejected and kept off the public calendar.'
+        decision === 'approve'
+          ? 'Event approved and published.'
+          : 'Event rejected and kept off the calendar.'
       );
-      await loadQueue();
+      await refreshQueue(masterPin);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Review action failed.', true);
     } finally {
@@ -143,37 +128,18 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirmDeleteId !== id) {
-      setConfirmDeleteId(id);
-      setTimeout(() => {
-        setConfirmDeleteId((prev) => (prev === id ? null : prev));
-      }, 4000);
-      return;
-    }
-    setBusyId(id);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setBusyId(deleteTarget.id);
     try {
-      await deleteEventRecord(id);
-      setConfirmDeleteId(null);
-      onToast('Event deleted permanently.');
-      await loadQueue();
+      await deleteEvent(masterPin, deleteTarget.id);
+      setDeleteTarget(null);
+      onToast('Event deleted from Google Sheet.');
+      await refreshQueue(masterPin);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Delete failed.', true);
     } finally {
       setBusyId(null);
-    }
-  };
-
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      const count = await seedSampleEvents();
-      onToast(`Added ${count} sample Gelephu Mindfulness City listings.`);
-      await loadQueue();
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Could not add sample events.', true);
-    } finally {
-      setSeeding(false);
     }
   };
 
@@ -199,13 +165,18 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
   const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
     if (!editing || !editDraft) return;
+    const validationError = validateEventDraft(editDraft);
+    if (validationError) {
+      onToast(validationError, true);
+      return;
+    }
     setBusyId(editing.id);
     try {
-      await updateEventRecord(editing.id, editDraft, editStatus, editNote);
+      await updateEvent(masterPin, editing.id, editDraft, editStatus, editNote);
       setEditing(null);
       setEditDraft(null);
-      onToast('Event updated.');
-      await loadQueue();
+      onToast('Event updated in Google Sheet.');
+      await refreshQueue(masterPin);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Could not update event.', true);
     } finally {
@@ -213,15 +184,7 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
     }
   };
 
-  if (!authReady || checkingAuth) {
-    return (
-      <div className="bg-surface border border-hairline rounded-lg p-12 text-center">
-        <p className="text-sm text-ink-muted">Checking reviewer session…</p>
-      </div>
-    );
-  }
-
-  if (!user) {
+  if (!masterPin) {
     return (
       <div className="max-w-lg mx-auto bg-surface border border-hairline rounded-lg p-8 sm:p-10 mt-4">
         <div className="w-10 h-10 rounded-md bg-brand/8 text-brand flex items-center justify-center mb-5">
@@ -229,45 +192,43 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
         </div>
         <h1 className="font-serif text-3xl text-brand">Master Admin Vetting</h1>
         <p className="text-sm text-ink-muted leading-relaxed mt-3">
-          Sign in with your authorized Google account to review pending submissions, publish
-          approved listings, or manage the Gelephu Mindfulness City calendar archive.
+          Sign in with your Master PIN to review pending submissions, approve listings for the
+          public calendar, or edit and delete entries in your Google Sheet.
         </p>
-        <p className="text-xs text-ink-muted mt-4 pt-4 border-t border-hairline leading-relaxed">
-          Unapproved submissions remain strictly hidden from public visitors until verified by an
-          administrator.
-        </p>
-        <button
-          type="button"
-          onClick={handleSignIn}
-          disabled={signingIn}
-          className="mt-6 w-full h-11 bg-brand text-white text-sm font-medium rounded-md hover:bg-brand-hover disabled:opacity-60 transition-colors whitespace-nowrap"
-        >
-          {signingIn ? 'Opening Google Sign-In…' : 'Sign in with Google'}
-        </button>
-      </div>
-    );
-  }
 
-  if (!authorized) {
-    return (
-      <div className="max-w-lg mx-auto bg-surface border border-hairline rounded-lg p-8 sm:p-10 mt-4">
-        <p className="text-xs font-mono uppercase tracking-wider text-festival mb-2">
-          Access restricted
+        {loginError ? (
+          <div className="mt-4 p-3 bg-festival-soft border border-festival/25 rounded-md text-sm text-festival">
+            {loginError}
+          </div>
+        ) : null}
+
+        <form onSubmit={handleSignIn} className="mt-6 space-y-4">
+          <div>
+            <label htmlFor="master-pin" className="block text-xs font-medium text-ink-muted mb-1.5">
+              Master PIN
+            </label>
+            <input
+              id="master-pin"
+              type="password"
+              required
+              autoComplete="off"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="Enter master PIN"
+              className="w-full h-11 px-3.5 bg-canvas/50 border border-hairline rounded-md text-sm font-mono tracking-widest text-ink placeholder:tracking-normal placeholder:font-sans focus:outline-none focus:border-brand"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={checkingPin}
+            className="w-full h-11 bg-brand text-white text-sm font-medium rounded-md hover:bg-brand-hover disabled:opacity-60 transition-colors whitespace-nowrap"
+          >
+            {checkingPin ? 'Checking…' : 'Sign in'}
+          </button>
+        </form>
+        <p className="text-xs text-ink-muted mt-5 pt-4 border-t border-hairline">
+          Verified against your Google Apps Script backend. Session is kept in memory only.
         </p>
-        <h1 className="font-serif text-2xl text-brand">Reviewer permission required</h1>
-        <p className="text-sm text-ink-muted leading-relaxed mt-3">
-          Signed in as <span className="font-medium text-ink">{user.email}</span>. This account is
-          not listed as a master administrator (currently bootstrapped to{' '}
-          <span className="font-mono text-xs text-ink">{MASTER_ADMIN_EMAIL}</span>).
-        </p>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="mt-6 inline-flex items-center gap-2 px-4 py-2.5 border border-hairline rounded-md text-sm font-medium text-ink hover:bg-canvas transition-colors"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Sign out and switch account</span>
-        </button>
       </div>
     );
   }
@@ -279,26 +240,24 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
 
   return (
     <div className="space-y-6">
-      {/* Header & Controls */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-mono tracking-wider uppercase text-ink-muted mb-1">
-            Signed in as {user.email}
+            Google Sheet Backend
           </p>
-          <h1 className="font-serif text-3xl text-brand">Vetting queue</h1>
+          <h1 className="font-serif text-3xl text-brand">Review queue</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {allEvents.length === 0 ? (
-            <button
-              type="button"
-              onClick={handleSeed}
-              disabled={seeding}
-              className="h-9 px-3.5 bg-saffron text-white text-xs font-medium rounded-md hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap"
-            >
-              {seeding ? 'Adding…' : 'Load sample events'}
-            </button>
-          ) : null}
+          <a
+            href={SPREADSHEET_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="h-9 px-3.5 inline-flex items-center gap-1.5 border border-hairline bg-surface rounded-md text-xs font-medium text-ink hover:bg-canvas transition-colors whitespace-nowrap"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Open Sheet</span>
+          </a>
           <button
             type="button"
             onClick={() => downloadCsv(allEvents)}
@@ -310,7 +269,7 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
           </button>
           <button
             type="button"
-            onClick={() => void loadQueue()}
+            onClick={() => void refreshQueue(masterPin)}
             disabled={loading}
             className="h-9 px-3.5 inline-flex items-center gap-1.5 border border-hairline bg-surface rounded-md text-xs font-medium text-ink hover:bg-canvas disabled:opacity-50 transition-colors whitespace-nowrap"
           >
@@ -319,7 +278,10 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
           </button>
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => {
+              handleSignOut();
+              onToast('Signed out.');
+            }}
             className="h-9 px-3.5 inline-flex items-center gap-1.5 border border-hairline bg-surface rounded-md text-xs font-medium text-ink-muted hover:text-ink hover:bg-canvas transition-colors whitespace-nowrap"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -349,14 +311,13 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
           </div>
         </div>
         <div className="p-5">
-          <div className="text-xs text-ink-muted">Total records</div>
+          <div className="text-xs text-ink-muted">Total rows</div>
           <div className="font-serif text-3xl text-brand font-medium tabular-nums mt-1">
             {allEvents.length}
           </div>
         </div>
       </div>
 
-      {/* Queue View Switch */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="inline-flex items-center p-1 bg-surface-muted border border-hairline rounded-md">
           {(
@@ -382,7 +343,6 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
         </div>
       </div>
 
-      {/* Queue Items */}
       {loading && displayed.length === 0 ? (
         <div className="bg-surface border border-hairline rounded-lg p-12 text-center text-sm text-ink-muted">
           Loading review queue…
@@ -390,12 +350,12 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
       ) : displayed.length === 0 ? (
         <div className="bg-surface border border-dashed border-hairline rounded-lg p-12 text-center">
           <h2 className="font-serif text-xl text-brand">
-            {queueFilter === 'pending' ? 'Queue is clear' : 'No records in this view'}
+            {queueFilter === 'pending' ? 'Queue is clear' : 'No rows in this view'}
           </h2>
           <p className="text-sm text-ink-muted mt-2 max-w-md mx-auto">
             {queueFilter === 'pending'
-              ? 'Nothing is currently awaiting review. New contributor submissions will appear here.'
-              : 'Use the filter above to check pending submissions or load sample listings.'}
+              ? 'Nothing is waiting for review. The public calendar is up to date.'
+              : 'Submitted and reviewed events from your Google Sheet will appear here.'}
           </p>
         </div>
       ) : (
@@ -404,8 +364,6 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
             const typeMeta = TYPE_CONFIG[ev.type] || TYPE_CONFIG.Event;
             const isBusy = busyId === ev.id;
             const isRejectOpen = rejectingId === ev.id;
-            const isConfirmingDel = confirmDeleteId === ev.id;
-
             const statusColor =
               ev.status === 'Approved'
                 ? 'text-tourism'
@@ -434,7 +392,8 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
                     </div>
                     <h3 className="font-serif text-xl text-ink leading-snug">{ev.title}</h3>
                     <p className="text-sm text-ink-muted mt-1">
-                      {[ev.venue, ev.organizer, ev.contact].filter(Boolean).join(' · ') || 'No venue or contact specified'}
+                      {[ev.venue, ev.organizer, ev.contact].filter(Boolean).join(' · ') ||
+                        'No venue or contact specified'}
                     </p>
                     {ev.description ? (
                       <p className="text-sm text-ink/90 mt-2.5 leading-relaxed max-w-3xl whitespace-pre-line">
@@ -454,8 +413,8 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
                       </p>
                     ) : null}
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted mt-3 font-mono tabular-nums">
-                      <span>Submitted: {formatTimestamp(ev.createdAt)}</span>
-                      {ev.reviewedAt ? <span>Reviewed: {formatTimestamp(ev.reviewedAt)}</span> : null}
+                      <span>Submitted: {ev.createdAt || '—'}</span>
+                      {ev.reviewedAt ? <span>Reviewed: {ev.reviewedAt}</span> : null}
                       {ev.reviewNote ? (
                         <span className="font-sans italic text-ink-muted">Note: {ev.reviewNote}</span>
                       ) : null}
@@ -463,7 +422,6 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
                   </div>
                 </div>
 
-                {/* Action Row */}
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   {ev.status === 'Pending' ? (
                     <>
@@ -524,14 +482,10 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() => void handleDelete(ev.id)}
-                    className={`h-9 px-4 border text-xs font-medium rounded-md disabled:opacity-50 transition-colors whitespace-nowrap ${
-                      isConfirmingDel
-                        ? 'border-festival bg-festival text-white'
-                        : 'border-hairline text-festival hover:bg-festival-soft'
-                    }`}
+                    onClick={() => setDeleteTarget(ev)}
+                    className="h-9 px-4 border border-hairline text-festival text-xs font-medium rounded-md hover:bg-festival-soft disabled:opacity-50 transition-colors whitespace-nowrap"
                   >
-                    {isConfirmingDel ? 'Click again to delete' : 'Delete'}
+                    Delete
                   </button>
                 </div>
 
@@ -542,7 +496,7 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
                       maxLength={FIELD_LIMITS.reviewNoteMax}
                       value={rejectNote}
                       onChange={(e) => setRejectNote(e.target.value)}
-                      placeholder="Optional note explaining why this submission was rejected…"
+                      placeholder="Reason for rejection (optional, stored in the sheet)…"
                       className="w-full p-3 bg-canvas/60 border border-hairline rounded-md text-sm text-ink focus:outline-none focus:border-brand resize-y"
                     />
                     <button
@@ -561,7 +515,7 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
         </div>
       )}
 
-      {/* Edit Event Modal */}
+      {/* Edit Modal */}
       {editing && editDraft ? (
         <div
           className="fixed inset-0 z-50 bg-ink/55 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -767,6 +721,21 @@ export function VettingView({ user, authReady, onDataChanged, onToast }: Vetting
           </div>
         </div>
       ) : null}
+
+      <ConfirmActionModal
+        open={deleteTarget !== null}
+        title="Delete event permanently?"
+        description={
+          deleteTarget
+            ? `This will permanently remove “${deleteTarget.title}” from your Google Sheet. This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete event"
+        destructive
+        busy={deleteTarget !== null && busyId === deleteTarget.id}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

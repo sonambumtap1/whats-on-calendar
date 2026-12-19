@@ -1,14 +1,27 @@
-import type { Timestamp } from 'firebase/firestore';
-
 export const EVENT_TYPES = ['Festival', 'Event', 'Tourism Activity'] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export type EventStatus = 'Pending' | 'Approved' | 'Rejected';
 
-/**
- * Validation constraints synchronized verbatim with firebase-blueprint.json
- * and firestore.rules.
- */
+export const SHEET_HEADERS = [
+  'ID',
+  'Title',
+  'Type',
+  'StartDate',
+  'EndDate',
+  'StartTime',
+  'EndTime',
+  'Venue',
+  'Description',
+  'Organizer',
+  'Contact',
+  'Link',
+  'CreatedAt',
+  'Status',
+  'ReviewNote',
+  'ReviewedAt',
+] as const;
+
 export const FIELD_LIMITS = {
   titleMin: 1,
   titleMax: 150,
@@ -28,6 +41,7 @@ export const FIELD_PATTERNS = {
 
 export interface CalendarEvent {
   id: string;
+  rowNumber?: number;
   title: string;
   type: EventType;
   startDate: string;
@@ -39,11 +53,10 @@ export interface CalendarEvent {
   organizer: string;
   contact: string;
   link: string;
-  createdAt: Timestamp | null;
+  createdAt: string;
   status: EventStatus;
   reviewNote: string;
-  reviewedAt: Timestamp | null;
-  submittedBy: string;
+  reviewedAt: string;
 }
 
 export interface EventDraft {
@@ -58,13 +71,6 @@ export interface EventDraft {
   organizer: string;
   contact: string;
   link: string;
-}
-
-export interface CalendarStats {
-  pendingCount: number;
-  approvedCount: number;
-  lastEventId: string;
-  updatedAt: Timestamp | null;
 }
 
 export const TYPE_CONFIG: Record<
@@ -131,6 +137,28 @@ export function getTodayIso(): string {
   }
 }
 
+export function getNowBhutanDateTime(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Thimphu',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const map: Record<string, string> = {};
+    parts.forEach((p) => {
+      map[p.type] = p.value;
+    });
+    return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}`;
+  } catch {
+    const d = new Date();
+    return `${toIsoDate(d)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+}
+
 export function formatLongDate(isoDate: string): string {
   if (!isoDate || !FIELD_PATTERNS.date.test(isoDate)) return isoDate;
   const dt = new Date(`${isoDate}T00:00:00`);
@@ -161,22 +189,6 @@ export function formatTimeRange(startTime: string, endTime: string): string {
   if (!startTime) return 'All day';
   if (!endTime) return startTime;
   return `${startTime} – ${endTime}`;
-}
-
-export function formatTimestamp(ts: Timestamp | null): string {
-  if (!ts) return '—';
-  try {
-    return ts.toDate().toLocaleString('en-GB', {
-      timeZone: 'Asia/Thimphu',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '—';
-  }
 }
 
 export function validateEventDraft(draft: EventDraft): string | null {
@@ -276,22 +288,6 @@ export function buildIcsContent(event: CalendarEvent): string {
 }
 
 export function downloadCsv(events: CalendarEvent[]): void {
-  const headers = [
-    'ID',
-    'Title',
-    'Type',
-    'StartDate',
-    'EndDate',
-    'StartTime',
-    'EndTime',
-    'Venue',
-    'Description',
-    'Organizer',
-    'Contact',
-    'Link',
-    'Status',
-    'ReviewNote',
-  ];
   const cell = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = events.map((e) =>
     [
@@ -307,13 +303,15 @@ export function downloadCsv(events: CalendarEvent[]): void {
       e.organizer,
       e.contact,
       e.link,
+      e.createdAt,
       e.status,
       e.reviewNote,
+      e.reviewedAt,
     ]
       .map(cell)
       .join(',')
   );
-  const blob = new Blob([[headers.join(','), ...rows].join('\n')], {
+  const blob = new Blob([[SHEET_HEADERS.join(','), ...rows].join('\n')], {
     type: 'text/csv;charset=utf-8;',
   });
   const url = URL.createObjectURL(blob);

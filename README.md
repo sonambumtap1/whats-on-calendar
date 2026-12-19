@@ -1,20 +1,23 @@
 # What's on Calendar – Gelephu Mindfulness City
 
-A public calendar web application for festivals, civic events, and tourism activities in Gelephu Mindfulness City, built with React, Vite, Tailwind CSS, and Firebase Firestore.
+A public calendar web application for festivals, civic events, and tourism activities in Gelephu Mindfulness City, powered by **Google Sheets** via your deployed **Google Apps Script** Web App URL and ready for Vercel hosting via GitHub.
 
 ## Workflow
-- **Public Calendar**: Displays only `Approved` events in Month grid or chronological List view, with category filtering, search, date range filtering, and `.ics` calendar export.
-- **Contributor Submissions**: Contributors enter the shared Contributor PIN (`1234` by default, configurable via `VITE_CONTRIBUTOR_PIN`) to submit events into the private `Pending` queue. The Vetting navigation item shows the live pending count via `/meta/stats` without exposing pending event details.
-- **Master Admin Vetting**: Authorized admins sign in with Google on the Vetting tab to review, approve, reject (with optional note), edit, delete, export CSV, or load sample listings.
+- **Public Calendar**: Opens immediately with no login required, showing only `Approved` events from your Google Sheet in Month grid or chronological List view, with category filters, search, date range filtering, and `.ics` calendar export.
+- **Contributor Submissions**: Contributors enter the `ADMIN_PIN` configured inside `google-apps-script/Code.gs`. Submissions are verified server-side and saved as `Pending` rows.
+- **Master Admin Vetting**: The Vetting tab shows the live pending count badge (`?action=pendingCount`). Master admins sign in with the `MASTER_PIN` configured in `google-apps-script/Code.gs` to approve, reject (with optional note), edit, delete rows, or export CSV.
+
+## Backend (`google-apps-script/Code.gs`)
+1. Open your Google Sheet (`16uU0_GYVS9KrCigk6eL_LIu7AfzuJ_NMIa6fGuA8e4o`) → **Extensions → Apps Script**.
+2. Paste `google-apps-script/Code.gs`, customize `ADMIN_PIN` and `MASTER_PIN`, and run `setup()` once.
+3. Deploy as **Web app** (**Execute as: Me**, **Who has access: Anyone**).
 
 ## Deploying to Vercel via GitHub
 1. Push this repository to GitHub.
 2. Import the repository in [Vercel](https://vercel.com/new) (Framework Preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist`).
-3. (Optional) Add environment variables in Vercel Project Settings:
-   - `VITE_CONTRIBUTOR_PIN` — change from the default `1234` before sharing publicly.
-   - `VITE_FIREBASE_*` — only required if overriding the bundled `firebase-applet-config.json`.
-4. After deploying, add your Vercel domain (e.g., `your-app.vercel.app`) to **Firebase Console → Authentication → Settings → Authorized domains** so Google Sign-In works in production.
-5. Review and tighten `firestore.rules` (including the bootstrapped admin email in `isAdmin()`) before opening the app broadly.
+3. Optional Vercel environment variables:
+   - `VITE_APPS_SCRIPT_URL` — your deployed `/exec` URL.
+   - `VITE_GOOGLE_SHEET_ID` — your Google Sheet ID for the **Open Sheet** link in Vetting.
 
 ## Local Development
 ```bash

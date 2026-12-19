@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { submitPublicEvent } from '../lib/eventsApi';
+import { submitEvent } from '../lib/gasApi';
 import { EVENT_TYPES, EventDraft, EventType, FIELD_LIMITS } from '../lib/types';
 
 interface SubmitEventViewProps {
@@ -40,22 +40,14 @@ export function SubmitEventView({ onSubmitted, onToast }: SubmitEventViewProps) 
     setLastSubmittedTitle(null);
     setSubmitting(true);
     try {
-      await submitPublicEvent(draft, pin);
+      await submitEvent(draft, pin);
       setLastSubmittedTitle(draft.title.trim());
       setDraft(EMPTY_DRAFT);
       setPin('');
-      onToast('Submitted for review. Your event will appear once approved.');
+      onToast('Submitted. Your event will appear once approved.');
       onSubmitted();
     } catch (err) {
-      let msg = 'Could not submit event.';
-      if (err instanceof Error) {
-        try {
-          const parsed = JSON.parse(err.message) as { error?: string };
-          msg = parsed.error || err.message;
-        } catch {
-          msg = err.message;
-        }
-      }
+      const msg = err instanceof Error ? err.message : 'Could not submit event.';
       setFormError(msg);
       onToast(msg, true);
     } finally {
@@ -65,8 +57,7 @@ export function SubmitEventView({ onSubmitted, onToast }: SubmitEventViewProps) 
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      {/* Editorial Guidelines Column */}
-      <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-8">
+      <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
         <div>
           <p className="text-xs font-mono tracking-wider uppercase text-ink-muted mb-2">
             Contributor Desk
@@ -76,8 +67,8 @@ export function SubmitEventView({ onSubmitted, onToast }: SubmitEventViewProps) 
           </h1>
           <p className="text-sm text-ink-muted leading-relaxed mt-3">
             Share upcoming cultural programs, community gatherings, or guided experiences in
-            Gelephu Mindfulness City. Every submission enters the vetting queue before appearing
-            publicly.
+            Gelephu Mindfulness City. Every submission is held as Pending until reviewed and
+            approved.
           </p>
         </div>
 
@@ -96,23 +87,22 @@ export function SubmitEventView({ onSubmitted, onToast }: SubmitEventViewProps) 
             <div>
               <p className="font-medium text-ink">Enter your contributor PIN</p>
               <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                Required to queue submissions. Contact the calendar desk if you need access.
+                Verified securely by the calendar backend before saving your entry.
               </p>
             </div>
           </li>
           <li className="py-3.5 flex gap-3">
             <span className="font-mono text-xs text-brand pt-0.5 tabular-nums">03</span>
             <div>
-              <p className="font-medium text-ink">Master admin review</p>
+              <p className="font-medium text-ink">Master admin vetting</p>
               <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                Pending entries remain private until verified and published by the administrator.
+                Pending entries stay private until approved and published on the calendar.
               </p>
             </div>
           </li>
         </ol>
       </aside>
 
-      {/* Submission Form */}
       <section className="lg:col-span-8 bg-surface border border-hairline rounded-lg p-6 sm:p-8">
         {lastSubmittedTitle ? (
           <div className="mb-6 p-4 bg-tourism-soft border border-tourism/25 rounded-md flex items-start gap-3">
@@ -120,7 +110,7 @@ export function SubmitEventView({ onSubmitted, onToast }: SubmitEventViewProps) 
             <div className="text-sm">
               <p className="font-medium text-ink">Received for vetting</p>
               <p className="text-ink-muted mt-0.5">
-                “{lastSubmittedTitle}” is now in the review queue and will appear on the public
+                “{lastSubmittedTitle}” has been saved as Pending and will appear on the public
                 calendar once approved.
               </p>
             </div>

@@ -13,18 +13,10 @@ export class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false, message: '' };
 
   static getDerivedStateFromError(error: Error): State {
-    let displayMessage = 'An unexpected error occurred while displaying the calendar.';
-    try {
-      const parsed = JSON.parse(error.message) as { error?: string; operationType?: string };
-      if (parsed && parsed.error) {
-        displayMessage = parsed.error.includes('Missing or insufficient permissions')
-          ? 'Access was declined by database security rules. Please refresh or sign in with an authorized account.'
-          : parsed.error;
-      }
-    } catch {
-      if (error.message) displayMessage = error.message;
-    }
-    return { hasError: true, message: displayMessage };
+    return {
+      hasError: true,
+      message: error.message || 'An unexpected error occurred while displaying the calendar.',
+    };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {

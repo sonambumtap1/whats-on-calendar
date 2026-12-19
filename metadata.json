@@ -1,6 +1,6 @@
 {
   "name": "What's on Calendar – Gelephu Mindfulness City",
-  "description": "Public calendar for festivals, events, and tourism activities in Gelephu Mindfulness City with contributor submissions and master admin vetting, powered by Firebase Firestore and ready for Vercel deployment.",
+  "description": "Public calendar for festivals, events, and tourism activities in Gelephu Mindfulness City connected to Google Sheets via Google Apps Script.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

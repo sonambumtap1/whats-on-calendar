@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
 import { CalendarView } from './components/CalendarView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventDetailModal } from './components/EventDetailModal';
 import { SubmitEventView } from './components/SubmitEventView';
 import { VettingView } from './components/VettingView';
-import { auth } from './lib/firebase';
-import { fetchApprovedEvents, fetchPendingCount } from './lib/eventsApi';
+import { fetchApprovedEvents, fetchPendingCount } from './lib/gasApi';
 import type { CalendarEvent } from './lib/types';
 
 type Tab = 'calendar' | 'add' | 'vetting';
@@ -23,8 +21,6 @@ export default function App() {
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const showToast = useCallback((message: string, isError = false) => {
@@ -37,14 +33,6 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-    });
-    return unsubscribe;
-  }, []);
-
   const loadCalendar = useCallback(async () => {
     setLoadingEvents(true);
     setEventsError(null);
@@ -52,16 +40,7 @@ export default function App() {
       const data = await fetchApprovedEvents();
       setEvents(data);
     } catch (err) {
-      let msg = 'Could not load events.';
-      if (err instanceof Error) {
-        try {
-          const parsed = JSON.parse(err.message) as { error?: string };
-          msg = parsed.error || err.message;
-        } catch {
-          msg = err.message;
-        }
-      }
-      setEventsError(msg);
+      setEventsError(err instanceof Error ? err.message : 'Could not load events.');
     } finally {
       setLoadingEvents(false);
     }
@@ -170,8 +149,6 @@ export default function App() {
             />
           ) : (
             <VettingView
-              user={user}
-              authReady={authReady}
               onDataChanged={handleDataChanged}
               onToast={showToast}
             />
